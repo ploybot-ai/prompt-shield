@@ -85,7 +85,8 @@ class ProxyEndToEndTest {
         assertThat(receivedAuthorization.get()).isEqualTo("Bearer sk-server");
         assertThat(receivedBody.get()).doesNotContain("juan@example.com");
         assertThat(events).contains("Tu email es ").contains("juan@example.com").doesNotContain("~REDACTED");
-        assertThat(events.strip()).endsWith("data:[DONE]");
+        // Spring writes "data:" with or without a space depending on the version; both are valid SSE
+        assertThat(events.strip()).matches("(?s).*data: ?\\[DONE]");
     }
 
     @Test
@@ -116,6 +117,21 @@ class ProxyEndToEndTest {
 
         mvc.perform(post("/v1/chat/completions").contentType(MediaType.APPLICATION_JSON).content("{\"model\":\"m\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void anUnreachableProviderIsABadGateway() throws Exception {
+        int port = provider.getAddress().getPort();
+        provider.stop(0);
+        ProxyService service = new ProxyService(
+                new AiProviderClient("http://127.0.0.1:" + port), new ObfuscationEngine(), true, true);
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(
+                new ProxyController(service, new ProxyAuthorization(List.of(), null, false))).build();
+
+        mvc.perform(post("/v1/chat/completions").header("Authorization", "Bearer sk-client")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"model\":\"m\",\"messages\":[{\"role\":\"user\",\"content\":\"Hola\"}]}"))
+                .andExpect(status().isBadGateway());
     }
 
     private MockMvc proxy(ProxyAuthorization authorization) {

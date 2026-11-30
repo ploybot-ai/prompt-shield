@@ -22,7 +22,7 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
-import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.client.advisor.api.MemoryAdvisor;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
@@ -336,7 +336,7 @@ public class PromptShieldAdvisor implements CallAdvisor, StreamAdvisor {
 
     /**
      * Resolves the isolation scope for this request. Prompt Shield's explicit scope
-     * wins, followed by its legacy conversation key and Spring AI ChatMemory's
+     * wins, followed by its legacy conversation key and Spring AI's memory
      * conversation id. If none is present, a fresh per-request scope is used and its
      * mappings are released once the response has been produced.
      */
@@ -346,7 +346,7 @@ public class PromptShieldAdvisor implements CallAdvisor, StreamAdvisor {
             id = nonBlankContextValue(request, CONVERSATION_ID_KEY);
         }
         if (id == null) {
-            id = nonBlankContextValue(request, ChatMemory.CONVERSATION_ID);
+            id = nonBlankContextValue(request, MemoryAdvisor.CONVERSATION_ID);
         }
         if (id == null) {
             return new ResolvedScope(engine.forScope(UUID.randomUUID().toString()), true);

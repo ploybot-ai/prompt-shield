@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import reactor.core.Disposable;
 
@@ -115,6 +116,15 @@ public class ProxyController {
         return ResponseEntity.badRequest()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"error\":{\"message\":\"" + e.getMessage() + "\",\"type\":\"invalid_request_error\"}}");
+    }
+
+    /** The provider could not be reached at all: a gateway error, not a server fault. */
+    @ExceptionHandler(WebClientRequestException.class)
+    public ResponseEntity<String> providerUnreachable(WebClientRequestException e) {
+        logger.warn("ProxyController: Provider unreachable: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"error\":{\"message\":\"Could not reach the AI provider\",\"type\":\"api_connection_error\"}}");
     }
 
     private static ResponseEntity<String> toResponseEntity(ProviderResponse response) {
