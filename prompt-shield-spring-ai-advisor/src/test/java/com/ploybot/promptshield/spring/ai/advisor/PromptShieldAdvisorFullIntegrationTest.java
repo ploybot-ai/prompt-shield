@@ -36,7 +36,6 @@ class PromptShieldAdvisorFullIntegrationTest {
             ChatModel mockModel = mock(ChatModel.class);
             ChatOptions defaultOpts = ChatOptions.builder().build();
             when(mockModel.getOptions()).thenReturn(defaultOpts);
-            when(mockModel.getDefaultOptions()).thenReturn(defaultOpts);
 
             when(mockModel.call(any(Prompt.class))).thenAnswer(invocation -> {
                 Prompt prompt = invocation.getArgument(0);

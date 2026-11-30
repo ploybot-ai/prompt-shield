@@ -14,7 +14,7 @@ import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
 import org.springframework.ai.chat.client.advisor.api.StreamAdvisorChain;
-import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.client.advisor.api.MemoryAdvisor;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
@@ -57,7 +57,7 @@ class PromptShieldAdvisorInjectionTest {
     }
 
     private static ChatClientRequest request(Prompt prompt) {
-        return ChatClientRequest.builder().prompt(prompt).context(ChatMemory.CONVERSATION_ID, SCOPE).build();
+        return ChatClientRequest.builder().prompt(prompt).context(MemoryAdvisor.CONVERSATION_ID, SCOPE).build();
     }
 
     private static ChatClientResponse response(AssistantMessage message) {

@@ -299,9 +299,22 @@ volumes:
 # Build JAR
 mvn clean package -DskipTests -pl prompt-shield-api-proxy -am
 
-# Build Docker image
-docker build -f Dockerfile -t ploybot/prompt-shield-proxy:latest ..
+# Build Docker image (from the repository root)
+docker build -f prompt-shield-api-proxy/Dockerfile -t ploybot/prompt-shield-api-proxy:latest .
 ```
+
+The image runs as a non-root user on a Java 21 runtime and has a built-in health check.
+Pass JVM flags with `JAVA_TOOL_OPTIONS`, e.g. `-e JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75`.
+
+## Publishing to Docker Hub
+
+The **Release** workflow publishes `ploybot/prompt-shield-api-proxy` with the tags
+`X.Y.Z`, `X.Y` and `latest`, for `linux/amd64` and `linux/arm64`.
+
+To publish or republish an already tagged version on its own, run the **Publish Docker
+image** workflow (Actions → Publish Docker image → Run workflow) with the version, e.g.
+`1.5.0`. The image is started and health-checked before anything is pushed. It needs the
+`DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository secrets.
 
 ## License
 

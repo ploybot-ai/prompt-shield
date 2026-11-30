@@ -35,6 +35,18 @@ public class OpenNlpEntityDetector implements EntityDetector {
         this.organizationModel = loadModel("/models/en-ner-organization.bin");
     }
 
+    /** Uses the given models; a {@code null} name finder model disables that entity type. */
+    public OpenNlpEntityDetector(SentenceModel sentenceModel, TokenizerModel tokenizerModel,
+                                 TokenNameFinderModel personModel, TokenNameFinderModel locationModel,
+                                 TokenNameFinderModel organizationModel) {
+        this.sentenceModel = sentenceModel;
+        this.tokenizerModel = tokenizerModel;
+        this.personModel = personModel;
+        this.locationModel = locationModel;
+        this.organizationModel = organizationModel;
+    }
+
+    @SuppressWarnings("unchecked")
     private <T> T loadModel(String path) {
         try (InputStream is = getClass().getResourceAsStream(path)) {
             if (is == null) {
@@ -62,73 +74,58 @@ public class OpenNlpEntityDetector implements EntityDetector {
     public List<DetectedEntity> detect(String text) {
         List<DetectedEntity> entities = new ArrayList<>();
 
+        if (text == null || text.isEmpty()) {
+            return entities;
+        }
         if (sentenceModel == null || tokenizerModel == null) {
             logger.warn("OpenNLP models not loaded, skipping detection");
             return entities;
         }
 
-        // Split into sentences
         SentenceDetectorME sentenceDetector = new SentenceDetectorME(sentenceModel);
-        String[] sentences = sentenceDetector.sentDetect(text);
-
         TokenizerME tokenizer = new TokenizerME(tokenizerModel);
+        NameFinderME personFinder = personModel != null ? new NameFinderME(personModel) : null;
+        NameFinderME locationFinder = locationModel != null ? new NameFinderME(locationModel) : null;
+        NameFinderME organizationFinder = organizationModel != null ? new NameFinderME(organizationModel) : null;
 
-        int offset = 0;
-        for (String sentence : sentences) {
-            String[] tokens = tokenizer.tokenize(sentence);
+        // Character spans, not strings: positions must point into the original text
+        for (Span sentence : sentenceDetector.sentPosDetect(text)) {
+            Span[] tokenSpans = tokenizer.tokenizePos(sentence.getCoveredText(text).toString());
+            String[] tokens = Span.spansToStrings(tokenSpans, sentence.getCoveredText(text));
 
-            // Detect persons
-            if (personModel != null) {
-                detectEntities(tokens, personModel, "PERSON", sentence, offset, entities);
-            }
-
-            // Detect locations
-            if (locationModel != null) {
-                detectEntities(tokens, locationModel, "LOCATION", sentence, offset, entities);
-            }
-
-            // Detect organizations
-            if (organizationModel != null) {
-                detectEntities(tokens, organizationModel, "ORGANIZATION", sentence, offset, entities);
-            }
-
-            offset += sentence.length() + 1;
+            detectEntities(text, sentence.getStart(), tokenSpans, tokens, personFinder, "PERSON", entities);
+            detectEntities(text, sentence.getStart(), tokenSpans, tokens, locationFinder, "LOCATION", entities);
+            detectEntities(text, sentence.getStart(), tokenSpans, tokens, organizationFinder, "ORGANIZATION", entities);
         }
 
         return entities;
     }
 
-    private void detectEntities(String[] tokens, TokenNameFinderModel model, String entityType,
-                                String sentence, int offset, List<DetectedEntity> entities) {
-        NameFinderME nameFinder = new NameFinderME(model);
-        Span[] spans = nameFinder.find(tokens);
-
-        for (Span span : spans) {
-            int start = span.getStart();
-            int end = span.getEnd();
-
-            // Reconstruct the entity text
-            StringBuilder entityText = new StringBuilder();
-            for (int i = start; i < end; i++) {
-                if (i > start) {
-                    entityText.append(" ");
-                }
-                entityText.append(tokens[i]);
-            }
-
-            // Find position in original text
-            String entityStr = entityText.toString();
-            int entityStart = sentence.indexOf(entityStr, 0);
-            if (entityStart >= 0) {
-                entities.add(new DetectedEntity(
-                        entityType,
-                        entityStr,
-                        offset + entityStart,
-                        offset + entityStart + entityStr.length(),
-                        span.getProb()
-                ));
-            }
+    private static void detectEntities(String text, int sentenceStart, Span[] tokenSpans, String[] tokens,
+                                       NameFinderME nameFinder, String entityType, List<DetectedEntity> entities) {
+        if (nameFinder == null || tokens.length == 0) {
+            return;
         }
+        Span[] names = nameFinder.find(tokens);
+        entities.addAll(toEntities(text, sentenceStart, tokenSpans, names, entityType));
+    }
+
+    /**
+     * Maps name spans, which index tokens, to character positions in {@code text}.
+     *
+     * @param sentenceStart offset of the sentence in {@code text}
+     * @param tokenSpans    character spans of the tokens, relative to the sentence
+     * @param names         spans over token indexes, end exclusive
+     */
+    static List<DetectedEntity> toEntities(String text, int sentenceStart, Span[] tokenSpans, Span[] names,
+                                           String entityType) {
+        List<DetectedEntity> entities = new ArrayList<>(names.length);
+        for (Span name : names) {
+            int start = sentenceStart + tokenSpans[name.getStart()].getStart();
+            int end = sentenceStart + tokenSpans[name.getEnd() - 1].getEnd();
+            entities.add(new DetectedEntity(entityType, text.substring(start, end), start, end, name.getProb()));
+        }
+        return entities;
     }
 
     @Override

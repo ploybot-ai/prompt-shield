@@ -15,7 +15,7 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
-import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.client.advisor.api.MemoryAdvisor;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -60,7 +60,7 @@ class PromptShieldAdvisorPrivacyTest {
                         new SystemMessage("Atiendes a juan@example.com"),
                         new UserMessage("¿Cuál es mi DNI?"),
                         toolResult)))
-                .context(ChatMemory.CONVERSATION_ID, "conv-1")
+                .context(MemoryAdvisor.CONVERSATION_ID, "conv-1")
                 .build();
 
         AtomicReference<Prompt> sent = new AtomicReference<>();
@@ -94,7 +94,7 @@ class PromptShieldAdvisorPrivacyTest {
         ChatClientRequest request = ChatClientRequest.builder()
                 .prompt(new Prompt(List.of(new SystemMessage("Atiendes a juan@example.com"),
                         new UserMessage("Mi email es juan@example.com"), toolResult)))
-                .context(ChatMemory.CONVERSATION_ID, "conv-1")
+                .context(MemoryAdvisor.CONVERSATION_ID, "conv-1")
                 .build();
         AtomicReference<Prompt> sent = new AtomicReference<>();
         CallAdvisorChain chain = mock(CallAdvisorChain.class);
@@ -194,7 +194,7 @@ class PromptShieldAdvisorPrivacyTest {
     private static ChatClientRequest userRequest(String text, String conversationId) {
         ChatClientRequest.Builder builder = ChatClientRequest.builder().prompt(new Prompt(new UserMessage(text)));
         if (conversationId != null) {
-            builder.context(ChatMemory.CONVERSATION_ID, conversationId);
+            builder.context(MemoryAdvisor.CONVERSATION_ID, conversationId);
         }
         return builder.build();
     }

@@ -1,0 +1,6 @@
+# The image is built from the packaged proxy jar only
+*
+!prompt-shield-api-proxy/target/prompt-shield-api-proxy-*.jar
+# Otherwise the Dockerfile's wildcard COPY matches three jars
+**/*-sources.jar
+**/*-javadoc.jar
